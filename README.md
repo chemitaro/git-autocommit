@@ -114,6 +114,7 @@ reasoning_effort = "low"
 3. プロバイダーの CLI を、リポジトリ外の一時ディレクトリから非対話モードで実行します。
    - Codex: `codex exec --sandbox read-only --ephemeral ...`
    - Claude Code: `claude -p --tools "" --no-session-persistence ...`
+   - 子プロセスの `TMPDIR` / `TMP` / `TEMP` もこのディレクトリに向け、CLI が残した一時ファイルごと終了時に削除します。
 4. 出力を整形し、`git commit -F -` でコミットします。
 
 呼び出しのたびに、各 CLI のユーザーフック（通知や外部連携など）を無効化します（Codex: `-c features.hooks=false`、Claude Code: `--settings '{"disableAllHooks": true}'`）。フックがあると1回ごとに通知などの副作用が起き、所要時間もほぼ倍になるためです。この上書きはその呼び出しの間だけで、設定ファイルは変更しません。生成はツールを使わずテキストを返すだけなので、安全チェック用のフックがなくても問題ないと判断しています。Git のフックは無効化しません。

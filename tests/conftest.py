@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import os
 import subprocess
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -16,6 +17,9 @@ cat > "$log/stdin"
 printf '%s\\n' "$@" > "$log/args"
 env > "$log/env"
 pwd > "$log/cwd"
+mkdir "$TMPDIR/.tmpFAKE$$"
+echo leftover > "$TMPDIR/leftover-$$"
+[ -n "${FAKE_HANG-}" ] && touch "$log/hanging" && exec sleep 30
 eval "output=\\${FAKE_${upper}_OUTPUT-}"
 eval "code=\\${FAKE_${upper}_EXIT:-0}"
 eval "err=\\${FAKE_${upper}_STDERR-}"
@@ -30,6 +34,7 @@ class Env:
     repo: Path
     home: Path
     log_dir: Path
+    tmp_dir: Path
     monkeypatch: pytest.MonkeyPatch
 
     def git(self, *args: str) -> str:
@@ -83,18 +88,23 @@ def env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Env:
         script.chmod(0o755)
     log_dir = tmp_path / "log"
     log_dir.mkdir()
+    tmp_dir = tmp_path / "tmp"
+    tmp_dir.mkdir()
     repo = tmp_path / "repo"
     repo.mkdir()
 
     monkeypatch.setenv("HOME", str(home))
     monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
     monkeypatch.setenv("FAKE_LOG_DIR", str(log_dir))
+    for key in ("TMPDIR", "TMP", "TEMP"):
+        monkeypatch.setenv(key, str(tmp_dir))
+    monkeypatch.setattr(tempfile, "tempdir", None)  # Drop the cached default so TMPDIR above takes effect.
     monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
     for key in ("GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL"):
         monkeypatch.delenv(key, raising=False)
     monkeypatch.chdir(repo)
 
-    environment = Env(repo=repo, home=home, log_dir=log_dir, monkeypatch=monkeypatch)
+    environment = Env(repo=repo, home=home, log_dir=log_dir, tmp_dir=tmp_dir, monkeypatch=monkeypatch)
     environment.git("init", "-q", "-b", "main")
     environment.git("config", "user.name", "Test User")
     environment.git("config", "user.email", "test@example.com")

@@ -63,7 +63,13 @@ def generate(spec: ModelSpec, prompt: str) -> str:
     command = build_command(spec)
     env = {key: value for key, value in os.environ.items() if key not in STRIPPED_ENV_KEYS}
     # Run outside the repository so the CLI does not load project instructions or touch the worktree.
-    with tempfile.TemporaryDirectory(prefix="git-autocommit-") as workdir:
+    try:
+        temp_dir = tempfile.TemporaryDirectory(prefix="git-autocommit-", ignore_cleanup_errors=True)
+    except OSError as exc:
+        raise ProviderError(f"cannot create a temporary directory: {exc}") from exc
+    with temp_dir as workdir:
+        # codex leaves an empty directory in TMPDIR on every call; keep it inside workdir so it is removed too.
+        env.update(TMPDIR=workdir, TMP=workdir, TEMP=workdir)
         try:
             result = subprocess.run(
                 command,
