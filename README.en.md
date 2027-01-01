@@ -116,6 +116,7 @@ reasoning_effort = "low"
 3. Run the provider CLI non-interactively from a temporary directory outside the repository.
    - Codex: `codex exec --sandbox read-only --ephemeral ...`
    - Claude Code: `claude -p --tools "" --no-session-persistence ...`
+   - The child's `TMPDIR` / `TMP` / `TEMP` also point to this directory, so temporary files left by the CLI are deleted with it.
 4. Clean up the output and commit with `git commit -F -`.
 
 Each call disables the CLI's user hooks (notifications, integrations, and so on) with `-c features.hooks=false` for Codex and `--settings '{"disableAllHooks": true}'` for Claude Code. Those hooks caused side effects on every call and roughly doubled the run time. The override applies only to that call; config files are not modified. Generation returns text without using tools, so safety-check hooks are not needed. Git hooks are never disabled.
